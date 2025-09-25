@@ -1,164 +1,396 @@
 doctype html
 html
-  head
-    title #{title}
-    style.
-      body {
-        font-family: system-ui, -apple-system, sans-serif;
-        max-width: 800px;
-        margin: 0 auto;
-        padding: 2rem;
-        line-height: 1.5;
-      }
-      .spinner {
-        display: inline-block;
-        width: 16px;
-        height: 16px;
-        border: 2px solid #ccc;
-        border-top-color: #333;
-        border-radius: 50%;
-        animation: spin 1s linear infinite;
-        margin-left: 8px;
-      }
-      @keyframes spin {
-        0% { transform: rotate(0deg); }
-        100% { transform: rotate(360deg); }
-      }
-  body
-    h1 #{title}
-    p This is the OAuth backend service.
-    p Domain: #{domain}
-    p Client Name: #{clientName}
+    head
+        title #{title}
+        style.
+            body {
+                font-family: system-ui, -apple-system, sans-serif;
+                max-width: 800px;
+                margin: 0 auto;
+                padding: 2rem;
+                line-height: 1.5;
+            }
+            .spinner {
+                display: inline-block;
+                width: 16px;
+                height: 16px;
+                border: 2px solid #ccc;
+                border-top-color: #333;
+                border-radius: 50%;
+                animation: spin 1s linear infinite;
+                margin-left: 8px;
+            }
+            @keyframes spin {
+                0% { transform: rotate(0deg); }
+                100% { transform: rotate(360deg); }
+            }
+    body
+        h1 #{title}
+        p This is the OAuth backend service.
+        p Domain: #{domain}
+        p Client Name: #{clientName}
 
-    h2 Login
-    div
-      input#handle(type="text" placeholder="Bluesky handle" style="padding:0.5rem; width: 60%; max-width:300px;")
-      button#loginButton(style="padding:0.5rem 1rem;") Login
-      span#loginSpinner.spinner(style="display:none;")
+        h2 Login
+        div
+            input#handle(type="text" placeholder="Bluesky handle" style="padding:0.5rem; width: 60%; max-width:300px;")
+            button#loginButton(style="padding:0.5rem 1rem;") Login
+            span#loginSpinner.spinner(style="display:none;")
 
-    p#sessionInfo(style="margin-top:1rem;")
+        p#sessionInfo(style="margin-top:1rem;")
 
-    section#plonkSection(style="display:none; margin-top:2rem;")
-      h2 Your Plonks
+        // Wisp FS Editor
+        section#wispSection(style="display:none; margin-top:2rem;")
+            h2 Wisp FS Editor
+            div(style="display:flex; gap:.5rem; align-items:center; margin-bottom:.5rem;")
+                select#siteSelect(style="padding:.4rem; width: 240px;")
+                    option(value="") -- select site --
+                input#siteName(type="text" placeholder="or new site name" style="padding:.4rem; width: 240px;")
+                button#addTextFile(style="padding:.4rem .8rem;") + Text File
+                button#addUploadFile(style="padding:.4rem .8rem;") + Upload File
+            // File rows
+            div#filesList
+            div(style="margin-top:.5rem; display:flex; gap:.5rem; align-items:center;")
+                button#fsSubmit(style="padding:.5rem 1rem;") Publish Site
+                span#wispMsg(style="color:#666;")
+            h3(style="margin-top:1rem;") Preview
+            iframe#wispPreview(style="width:100%; height:800px; border:1px solid #ccc;")
 
-      h3 Create New Plonk
-      div(style="margin-bottom:1rem;")
-        input#plonkTitle(type="text" placeholder="Title" style="width:60%;max-width:300px;padding:0.5rem;")
-        select#plonkLang(style="padding:0.5rem;")
-          option(value="plaintext") plaintext
-          option(value="javascript") javascript
-          option(value="typescript") typescript
-          option(value="python") python
-          option(value="go") go
-      textarea#plonkCode(rows="10" style="width:100%;padding:0.5rem;")
-      button#plonkSubmit(style="padding:0.5rem 1rem;margin-top:0.5rem;") Post
+        script.
+            document.getElementById('loginButton').addEventListener('click', async () => {
+                const loginButton = document.getElementById('loginButton');
+                const spinner = document.getElementById('loginSpinner');
+                const handleInput = document.getElementById('handle');
+                const handle = handleInput.value.trim();
+                if (!handle) {
+                    alert('Please enter your Bluesky handle');
+                    handleInput.focus();
+                    return;
+                }
+                // show spinner & disable button
+                spinner.style.display = 'inline-block';
+                loginButton.disabled = true;
+                try {
+                    const res = await fetch('/api/auth/signin', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ handle })
+                    });
+                    if (!res.ok) throw new Error('Request failed');
+                    const data = await res.json();
+                    if (data.url) {
+                        window.location.href = data.url;
+                    } else {
+                        alert('Unexpected response');
+                    }
+                } catch (err) {
+                    console.error(err);
+                    alert('Signin failed');
+                } finally {
+                    // hide spinner & re-enable button only if still on page
+                    spinner.style.display = 'none';
+                    loginButton.disabled = false;
+                }
+            });
 
-      div#plonkList(style="margin-top:2rem;")
+            async function checkStatus() {
+                try {
+                    const res = await fetch('/api/auth/status');
+                    const data = await res.json();
+                    const info = document.getElementById('sessionInfo');
+                    if (data.authenticated && data.user?.sub) {
+                        info.textContent = `Logged in as: ${data.user.sub}`;
+                    } else {
+                        info.textContent = 'Not logged in';
+                    }
+                } catch (err) {
+                    console.error(err);
+                }
+            }
+            // --- Wisp FS Editor wiring ---
+            const filesList = document.getElementById('filesList');
+            const siteInput = document.getElementById('siteName');
+            const siteSelect = document.getElementById('siteSelect');
+            const msgEl = document.getElementById('wispMsg');
 
-    script.
-      document.getElementById('loginButton').addEventListener('click', async () => {
-          const loginButton = document.getElementById('loginButton');
-          const spinner = document.getElementById('loginSpinner');
-          const handleInput = document.getElementById('handle');
-          const handle = handleInput.value.trim();
-          if (!handle) {
-              alert('Please enter your Bluesky handle');
-              handleInput.focus();
-              return;
-          }
-          // show spinner & disable button
-          spinner.style.display = 'inline-block';
-          loginButton.disabled = true;
-          try {
-              const res = await fetch('/api/auth/signin', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ handle })
-              });
-              if (!res.ok) throw new Error('Request failed');
-              const data = await res.json();
-              if (data.url) {
-                  window.location.href = data.url;
-              } else {
-                  alert('Unexpected response');
-              }
-          } catch (err) {
-              console.error(err);
-              alert('Signin failed');
-          } finally {
-              // hide spinner & re-enable button only if still on page
-              spinner.style.display = 'none';
-              loginButton.disabled = false;
-          }
-      });
+            const extToMime = (path) => {
+                const lower = (path || '').toLowerCase();
+                if (lower.endsWith('.html') || lower.endsWith('.htm')) return 'text/html';
+                if (lower.endsWith('.css')) return 'text/css';
+                if (lower.endsWith('.js') || lower.endsWith('.mjs')) return 'application/javascript';
+                if (lower.endsWith('.json')) return 'application/json';
+                if (lower.endsWith('.svg')) return 'image/svg+xml';
+                if (lower.endsWith('.png')) return 'image/png';
+                if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+                if (lower.endsWith('.gif')) return 'image/gif';
+                if (lower.endsWith('.ico')) return 'image/x-icon';
+                if (lower.endsWith('.webp')) return 'image/webp';
+                return 'application/octet-stream';
+            };
 
-      async function loadPlonks() {
-          try {
-              const res = await fetch('/plonk/getPlonks');
-              if (!res.ok) throw new Error('Failed');
-              const data = await res.json();
-              const listEl = document.getElementById('plonkList');
-              listEl.innerHTML = '';
-              if (!data.records || data.records.length === 0) {
-                  listEl.textContent = 'No pastes yet.';
-                  return;
-              }
-              for (const rec of data.records) {
-                  const card = document.createElement('div');
-                  card.style.border = '1px solid #ccc';
-                  card.style.padding = '1rem';
-                  card.style.marginBottom = '1rem';
+            const createRow = (kind, initPath = '', initContent = '', initMime = '') => {
+                const row = document.createElement('div');
+                row.className = 'file-row';
+                row.style.display = 'grid';
+                row.style.gridTemplateColumns = kind === 'text' ? '2fr 1fr auto' : '2fr 1fr auto';
+                row.style.gap = '.5rem';
+                row.style.alignItems = 'center';
+                row.style.marginBottom = '.5rem';
 
-                  const title = document.createElement('h3');
-                  title.textContent = rec.value?.title || 'Untitled';
-                  card.appendChild(title);
+                const pathInput = document.createElement('input');
+                pathInput.type = 'text';
+                pathInput.placeholder = kind === 'text' ? 'path/to/file.txt' : 'path/to/file.bin';
+                pathInput.value = initPath;
+                pathInput.style.padding = '.4rem';
+                pathInput.style.width = '100%';
+                pathInput.className = 'file-path';
 
-                  const pre = document.createElement('pre');
-                  pre.textContent = rec.value?.code || '';
-                  card.appendChild(pre);
+                const mimeInput = document.createElement('input');
+                mimeInput.type = 'text';
+                mimeInput.placeholder = 'mime/type';
+                mimeInput.value = initMime || extToMime(initPath);
+                mimeInput.style.padding = '.4rem';
+                mimeInput.className = 'file-mime';
 
-                  listEl.appendChild(card);
-              }
-          } catch (err) {
-              console.error(err);
-          }
-      }
+                const removeBtn = document.createElement('button');
+                removeBtn.textContent = 'Remove';
+                removeBtn.style.padding = '.4rem .8rem';
+                removeBtn.addEventListener('click', () => row.remove());
 
-      async function checkStatus() {
-          try {
-              const res = await fetch('/api/auth/status');
-              const data = await res.json();
-              const info = document.getElementById('sessionInfo');
-              const plonkSection = document.getElementById('plonkSection');
-              if (data.authenticated && data.user?.sub) {
-                  info.textContent = `Logged in as: ${data.user.sub}`;
-                  plonkSection.style.display = 'block';
-                  await loadPlonks();
-              } else {
-                  info.textContent = 'Not logged in';
-                  plonkSection.style.display = 'none';
-              }
-          } catch (err) {
-              console.error(err);
-          }
-      }
+                const controls = document.createElement('div');
+                controls.className = 'row-controls';
+                controls.style.display = 'flex';
+                controls.style.gap = '.5rem';
+                controls.appendChild(removeBtn);
 
-      document.getElementById('plonkSubmit').addEventListener('click', async () => {
-          const title = document.getElementById('plonkTitle').value.trim();
-          const lang = document.getElementById('plonkLang').value;
-          const code = document.getElementById('plonkCode').value;
-          if (!code) { alert('Code required'); return; }
-          try {
-              const res = await fetch('/plonk/post', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ title, lang, code })
-              });
-              if (!res.ok) throw new Error('Post failed');
-              document.getElementById('plonkCode').value='';
-              await loadPlonks();
-          } catch(e){ console.error(e); alert('Failed to post'); }
-      });
+                row.appendChild(pathInput);
+                row.appendChild(mimeInput);
+                row.appendChild(controls);
 
-      // Run on page load
-      checkStatus(); 
+                if (kind === 'text') {
+                    const ta = document.createElement('textarea');
+                    ta.rows = 10; ta.style.width = '100%'; ta.style.padding = '.5rem';
+                    ta.value = initContent;
+                    ta.className = 'file-text';
+                    const wrap = document.createElement('div');
+                    wrap.style.gridColumn = '1 / -1';
+                    wrap.appendChild(ta);
+                    row.appendChild(wrap);
+                } else {
+                    const input = document.createElement('input');
+                    input.type = 'file';
+                    input.className = 'file-upload';
+                    const wrap = document.createElement('div');
+                    wrap.style.gridColumn = '1 / -1';
+                    wrap.appendChild(input);
+                    row.appendChild(wrap);
+                }
+
+                row.dataset.kind = kind;
+                filesList.appendChild(row);
+                return row;
+            };
+
+            const addTextFile = () => createRow('text');
+            const addUploadFile = () => createRow('upload');
+
+            document.getElementById('addTextFile').addEventListener('click', addTextFile);
+            document.getElementById('addUploadFile').addEventListener('click', addUploadFile);
+
+            // Build nested FS tree from flat list
+            const setPathNode = (root, parts, node) => {
+                if (parts.length === 0) return;
+                const [head, ...rest] = parts;
+                if (rest.length === 0) {
+                    root[head] = node;
+                    return;
+                }
+                if (!root[head] || root[head].type !== 'directory') {
+                    root[head] = { type: 'directory', children: {} };
+                }
+                setPathNode(root[head].children, rest, node);
+            };
+
+            const fileRowsToFs = async () => {
+                const rows = Array.from(filesList.querySelectorAll('.file-row'));
+                const filesRoot = {};
+                const createdAt = new Date().toISOString();
+
+                // Read all uploads first
+                const toRead = [];
+                for (const row of rows) {
+                    const kind = row.dataset.kind;
+                    if (kind === 'upload') {
+                        const input = row.querySelector('.file-upload');
+                        const file = input && input.files && input.files[0];
+                        if (file) {
+                            toRead.push(new Promise((resolve, reject) => {
+                                const fr = new FileReader();
+                                fr.onerror = () => reject(fr.error);
+                                fr.onload = () => resolve({ row, dataUrl: fr.result });
+                                fr.readAsDataURL(file);
+                            }));
+                        }
+                    }
+                }
+
+                const readResults = await Promise.all(toRead);
+                for (const r of readResults) {
+                    r.row.dataset.dataUrl = r.dataUrl;
+                }
+
+                for (const row of rows) {
+                    const path = row.querySelector('.file-path').value.trim();
+                    if (!path) continue;
+                    const parts = path.replace(/^\/+/, '').split('/').filter(Boolean);
+                    const mime = (row.querySelector('.file-mime').value || extToMime(path));
+                    const kind = row.dataset.kind;
+                    let node;
+                    if (kind === 'text') {
+                        const content = row.querySelector('.file-text').value;
+                        node = { type: 'file', content, mimeType: mime, createdAt };
+                    } else {
+                        const dataUrl = row.dataset.dataUrl;
+                        if (!dataUrl) continue; // skip rows without file chosen
+                        node = { type: 'file', dataUrl, mimeType: mime, createdAt };
+                    }
+                    setPathNode(filesRoot, parts, node);
+                }
+                return filesRoot;
+            };
+
+            const clearFilesList = () => {
+                while (filesList.firstChild) filesList.removeChild(filesList.firstChild);
+            };
+
+            const populateFromFs = (filesRoot) => {
+                const walk = (children, base) => {
+                    for (const [name, node] of Object.entries(children || {})) {
+                        const full = base ? (base + '/' + name) : name;
+                        if (!node || typeof node !== 'object') continue;
+                        if (node.type === 'directory') {
+                            walk(node.children || {}, full);
+                        } else if (node.type === 'file') {
+                            const mime = node.mimeType || extToMime(full);
+                            if (typeof node.content === 'string') {
+                                createRow('text', full, node.content, mime);
+                            } else if (node.blob) {
+                                const row = createRow('upload', full, '', mime);
+                                const controls = row.querySelector('.row-controls');
+                                const badge = document.createElement('span');
+                                badge.textContent = 'existing blob';
+                                badge.style.color = '#666';
+                                controls && controls.appendChild(badge);
+                            }
+                        }
+                    }
+                };
+                walk(filesRoot, '');
+            };
+
+            document.getElementById('fsSubmit').addEventListener('click', async () => {
+                const btn = document.getElementById('fsSubmit');
+                const selected = siteSelect.value.trim();
+                const custom = siteInput.value.trim();
+                const site = custom || selected;
+                if (!site) {
+                    alert('Please enter a site name');
+                    siteSelect.focus();
+                    return;
+                }
+                try {
+                    msgEl.textContent = 'Publishing...';
+                    btn.disabled = true;
+                    const files = await fileRowsToFs();
+                    const res = await fetch('/wisp/fs', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ site, files })
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.success) throw new Error(data.error || 'Failed');
+                    msgEl.textContent = 'Published!';
+                    const iframe = document.getElementById('wispPreview');
+                    if (iframe && iframe.tagName === 'IFRAME') {
+                        iframe.src = '/wisp/site/' + encodeURIComponent(site) + '?t=' + Date.now();
+                    }
+                } catch (e) {
+                    console.error(e);
+                    msgEl.textContent = 'Publish failed';
+                } finally {
+                    btn.disabled = false;
+                }
+            });
+
+            // Show FS section after auth and seed defaults
+            (async () => {
+                const res = await fetch('/api/auth/status');
+                const data = await res.json();
+                const wispSection = document.getElementById('wispSection');
+                if (data.authenticated) {
+                    wispSection.style.display = 'block';
+                    // populate site select
+                    try {
+                        const sitesRes = await fetch('/wisp/sites');
+                        const sitesData = await sitesRes.json();
+                        if (sitesData && Array.isArray(sitesData.sites)) {
+                            for (const s of sitesData.sites) {
+                                const opt = document.createElement('option');
+                                opt.value = s; opt.textContent = s;
+                                siteSelect.appendChild(opt);
+                            }
+                        }
+                    } catch (e) { console.error(e); }
+                    // Defaults
+                    siteInput.value = 'my-site';
+                    const defaultHtml = [
+                        '<html>',
+                        '  <head>',
+                        '    <link rel="stylesheet" href="/styles/main.css">',
+                        '    <title>Wisp FS</title>',
+                        '  </head>',
+                        '  <body>',
+                        '    <h1>Hello from Wisp FS</h1>',
+                        '    <scr' + 'ipt src="/scripts/app.js"></scr' + 'ipt>',
+                        '  </body>',
+                        '</html>'
+                    ].join('\n');
+                    const defaultCss = `body { margin: 0; font-family: system-ui, -apple-system, sans-serif; padding: 1rem; }`;
+                    const defaultJs = `console.log('Hello from Wisp FS!')`;
+                    createRow('text', 'index.html', defaultHtml, 'text/html');
+                    createRow('text', 'styles/main.css', defaultCss, 'text/css');
+                    createRow('text', 'scripts/app.js', defaultJs, 'application/javascript');
+                }
+            })();
+
+            // Wire selection: fetch site and populate rows + preview
+            (function () {
+                const select = document.getElementById('siteSelect');
+                if (!select) return;
+                select.addEventListener('change', async () => {
+                    const site = select.value.trim();
+                    if (!site) return;
+                    try {
+                        msgEl.textContent = 'Loading site...';
+                        clearFilesList();
+                        const res = await fetch('/wisp/fs/' + encodeURIComponent(site));
+                        const data = await res.json();
+                        if (res.ok && data && data.value && data.value.files) {
+                            populateFromFs(data.value.files);
+                            const iframe = document.getElementById('wispPreview');
+                            if (iframe && iframe.tagName === 'IFRAME') {
+                                iframe.src = '/wisp/site/' + encodeURIComponent(site) + '?t=' + Date.now();
+                            }
+                        } else {
+                            msgEl.textContent = 'Failed to load site';
+                        }
+                    } catch (e) {
+                        console.error(e);
+                        msgEl.textContent = 'Failed to load site';
+                    } finally {
+                        setTimeout(() => { msgEl.textContent = ''; }, 800);
+                    }
+                });
+            })();
+
+            // Run on page load
+            checkStatus(); 
