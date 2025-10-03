@@ -16,8 +16,17 @@
     "@atproto/crypto": "^0.4.4",
     "@atproto/jwk-jose": "^0.1.8",
     "@atproto/oauth-client-node": "^0.2.24",
+    "@tailwindcss/cli": "^4.1.13",
+    "bun-plugin-tailwind": "^0.0.15",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
     "handlebars": "^4.7.8",
     "hono": "^4.9.7",
-    "pug": "^3.0.3"
+    "jszip": "^3.10.1",
+    "lucide-react": "^0.544.0",
+    "pug": "^3.0.3",
+    "tailwind-merge": "^3.3.1",
+    "tailwindcss": "^4.1.13",
+    "tw-animate-css": "^1.4.0"
   }
 }

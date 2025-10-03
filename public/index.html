@@ -1,19 +1,414 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>OAuth Backend</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wisp.place - Publish once, own forever</title>
     <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
         body {
-            font-family: system-ui, -apple-system, sans-serif;
-            max-width: 800px;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #e0c3fc 0%, #8ec5fc 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        .sparkle {
+            position: fixed;
+            width: 4px;
+            height: 4px;
+            background: white;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: sparkle 2s ease-in-out infinite;
+            opacity: 0;
+        }
+
+        @keyframes sparkle {
+            0%, 100% { opacity: 0; transform: scale(0); }
+            50% { opacity: 1; transform: scale(1); }
+        }
+
+        .container {
+            max-width: 1200px;
             margin: 0 auto;
-            padding: 2rem;
+            padding: 0 20px;
+            width: 100%;
+        }
+
+        header {
+            padding: 30px 0;
+            position: relative;
+            z-index: 10;
+        }
+
+        .logo {
+            font-size: 32px;
+            font-weight: 600;
+            color: white;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .logo::before {
+            content: '✨';
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        main {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            padding: 40px 0;
+        }
+
+        .hero {
+            text-align: center;
+            width: 100%;
+        }
+
+        h1 {
+            font-size: 56px;
+            color: white;
+            margin-bottom: 16px;
+            text-shadow: 0 2px 20px rgba(0,0,0,0.1);
+            font-weight: 700;
+        }
+
+        .tagline {
+            font-size: 24px;
+            color: rgba(255,255,255,0.95);
+            margin-bottom: 50px;
+            text-shadow: 0 1px 5px rgba(0,0,0,0.1);
+        }
+
+        .login-card {
+            background: rgba(255,255,255,0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 24px;
+            padding: 40px;
+            max-width: 450px;
+            margin: 0 auto 60px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .login-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #c084fc, #60a5fa);
+        }
+
+        .input-wrapper {
+            position: relative;
+            margin-bottom: 20px;
+        }
+
+        input {
+            width: 100%;
+            padding: 16px 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            background: white;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #c084fc;
+            box-shadow: 0 0 0 3px rgba(192, 132, 252, 0.1);
+        }
+
+        input::placeholder {
+            color: #999;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 16px 32px;
+            background: linear-gradient(135deg, #c084fc 0%, #60a5fa 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(192, 132, 252, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .btn:hover::before {
+            left: 100%;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(192, 132, 252, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn.hidden {
+            display: none;
+        }
+
+        .slide-transition {
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .examples {
+            margin-top: 40px;
+        }
+
+        .examples h2 {
+            font-size: 32px;
+            color: white;
+            margin-bottom: 30px;
+            text-align: center;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .example-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+            margin-top: 30px;
+        }
+
+        .example-card {
+            background: rgba(255,255,255,0.95);
+            border-radius: 16px;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+
+        .example-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 12px 30px rgba(0,0,0,0.15);
+        }
+
+        .example-preview {
+            height: 180px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .example-preview::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(45deg, rgba(255,255,255,0.1) 25%, transparent 25%, transparent 75%, rgba(255,255,255,0.1) 75%);
+            background-size: 20px 20px;
+        }
+
+        .example-card:nth-child(2) .example-preview {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        .example-card:nth-child(3) .example-preview {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+
+        .example-info {
+            padding: 20px;
+        }
+
+        .example-info h3 {
+            font-size: 20px;
+            color: #333;
+            margin-bottom: 8px;
+        }
+
+        .example-info p {
+            color: #666;
+            font-size: 14px;
             line-height: 1.5;
         }
+
+        .example-url {
+            display: inline-flex;
+            align-items: center;
+            margin-top: 12px;
+            color: #c084fc;
+            font-size: 13px;
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 36px;
+            }
+            .tagline {
+                font-size: 18px;
+            }
+            .example-grid {
+                grid-template-columns: 1fr;
+            }
+        }
     </style>
+    <script>
+        // Helper: call backend to start OAuth
+        async function startSignin(handle) {
+            const res = await fetch('/api/auth/signin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ handle })
+            });
+            if (!res.ok) throw new Error('Signin failed');
+            const data = await res.json();
+            if (data && data.url) {
+                window.location.href = data.url;
+            } else {
+                throw new Error('Unexpected response');
+            }
+        }
+    </script>
 </head>
 <body>
-    <h1>OAuth Backend</h1>
-    <p>This is the OAuth backend service.</p>
+    <div class="container">
+        <header>
+            <div class="logo">wisp.place</div>
+        </header>
+
+        <main>
+            <div class="hero">
+                <h1>Your site, your rules</h1>
+                <p class="tagline">Publish once, own forever</p>
+
+                <div class="login-card">
+                    <div class="input-wrapper">
+                        <input 
+                            type="text" 
+                            id="handleInput" 
+                            placeholder="your-handle.bsky.social"
+                            style="display: none;"
+                        >
+                    </div>
+                    <button class="btn" id="loginBtn">Log in with AT Proto</button>
+                </div>
+
+                <div class="examples">
+                    <h2>Example sites on Wisp</h2>
+                    <div class="example-grid">
+                        <div class="example-card">
+                            <div class="example-preview">📝</div>
+                            <div class="example-info">
+                                <h3>Personal Blog</h3>
+                                <p>A minimalist writing space that lives on the AT Protocol</p>
+                                <a href="#" class="example-url">alice.wisp.place →</a>
+                            </div>
+                        </div>
+
+                        <div class="example-card">
+                            <div class="example-preview">🎨</div>
+                            <div class="example-info">
+                                <h3>Portfolio</h3>
+                                <p>Showcase your work with a beautiful, permanent home</p>
+                                <a href="#" class="example-url">designer.wisp.place →</a>
+                            </div>
+                        </div>
+
+                        <div class="example-card">
+                            <div class="example-preview">🌱</div>
+                            <div class="example-info">
+                                <h3>Digital Garden</h3>
+                                <p>Grow your ideas in an interconnected knowledge base</p>
+                                <a href="#" class="example-url">thoughts.wisp.place →</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Sparkle effect
+        function createSparkle() {
+            const sparkle = document.createElement('div');
+            sparkle.className = 'sparkle';
+            sparkle.style.left = Math.random() * window.innerWidth + 'px';
+            sparkle.style.top = Math.random() * window.innerHeight + 'px';
+            sparkle.style.animationDelay = Math.random() * 2 + 's';
+            document.body.appendChild(sparkle);
+            setTimeout(() => sparkle.remove(), 2000);
+        }
+        setInterval(createSparkle, 300);
+
+        // Login button interaction
+        const loginBtn = document.getElementById('loginBtn');
+        const handleInput = document.getElementById('handleInput');
+        let isExpanded = false;
+
+        loginBtn.addEventListener('click', async () => {
+            if (!isExpanded) {
+                handleInput.style.display = 'block';
+                handleInput.classList.add('slide-transition');
+                setTimeout(() => { handleInput.focus(); }, 100);
+                loginBtn.textContent = 'Continue';
+                isExpanded = true;
+            } else {
+                const handle = handleInput.value.trim();
+                if (handle) {
+                    try { await startSignin(handle); } catch (e) { alert('Signin failed'); }
+                }
+            }
+        });
+
+        handleInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                loginBtn.click();
+            }
+        });
+    </script>
 </body>
-</html> 
+</html>
+
+
+
