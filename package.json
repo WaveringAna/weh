@@ -21,7 +21,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "handlebars": "^4.7.8",
-    "hono": "^4.9.7",
+    "hono": "^4.11.4",
     "jszip": "^3.10.1",
     "lucide-react": "^0.544.0",
     "pug": "^3.0.3",
